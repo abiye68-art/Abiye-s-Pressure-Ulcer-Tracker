@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abiye's Pressure Ulcer Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => console.log('SW registered'))
+                    .catch(err => console.log('SW registration failed: ', err));
+            });
+        }
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+                        fill="#E63946" />
+                </svg>
+                <h1>Abiye's Pressure Ulcer Tracker</h1>
+            </div>
+            <p class="subtitle">Clinical Progress & Escalation System</p>
+        </header>
+
+        <main class="main-content">
+            <section class="card input-section">
+                <h2>New Assessment</h2>
+                <form id="assessmentForm">
+                    <div class="form-grid">
+                        <div class="form-group" style="position: relative;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <label for="patientId">Patient ID</label>
+                                <button type="button" id="newPatientBtn" class="btn-text"
+                                    style="font-size: 0.8rem; color: var(--primary-color); cursor: pointer; border: none; background: none; text-decoration: underline;">+
+                                    New Patient</button>
+                            </div>
+                            <input type="text" id="patientId" list="patientList"
+                                placeholder="Type NEW ID or Select Existing" autocomplete="off" required>
+                            <datalist id="patientList"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="assessmentDate">Date</label>
+                            <input type="date" id="assessmentDate" required>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="woundCategory">Wound Category</label>
+                            <select id="woundCategory" required>
+                                <option value="" disabled selected>Select Category</option>
+                                <option value="1">Category 1 - Non-blanchable erythema</option>
+                                <option value="2">Category 2 - Partial thickness skin loss</option>
+                                <option value="3">Category 3 - Full thickness skin loss</option>
+                                <option value="4">Category 4 - Full thickness tissue loss</option>
+                            </select>
+                            <span class="help-text">High-risk categories (3 & 4) trigger 14-day monitoring.</span>
+                        </div>
+
+                        <div class="metric-group">
+                            <div class="form-group">
+                                <label for="woundLocation">Wound Location</label>
+                                <input type="text" id="woundLocation" list="locationList"
+                                    placeholder="e.g. Sacrum, Left Heel" required>
+                                <datalist id="locationList">
+                                    <option value="Sacrum">
+                                    <option value="Right Heel">
+                                    <option value="Left Heel">
+                                    <option value="Right Ischium">
+                                    <option value="Left Ischium">
+                                    <option value="Greater Trochanter">
+                                </datalist>
+                            </div>
+                            <div class="form-group" style="margin-top: 1rem;">
+                                <label for="woundPhoto">Wound Photo</label>
+                                <input type="file" id="woundPhoto" accept="image/*" capture="environment">
+                                <span class="help-text">Optional. Images are compressed to save space.</span>
+                                <div id="imagePreviewContainer" class="hidden" style="margin-top: 10px;">
+                                    <img id="imagePreview" src="" alt="Preview"
+                                        style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border-color);">
+                                    <button type="button" id="removePhotoBtn" class="btn-text"
+                                        style="color: #E63946;">Remove Photo</button>
+                                </div>
+                            </div>
+
+                            <h3 style="margin-top: 1.5rem;">Dimensions (cm)</h3>
+                            <div class="dimensions-grid">
+                                <div class="form-group">
+                                    <label for="length">Length</label>
+                                    <input type="number" id="length" step="0.1" min="0" placeholder="0.0" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="width">Width</label>
+                                    <input type="number" id="width" step="0.1" min="0" placeholder="0.0" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="depth">Depth</label>
+                                    <input type="number" id="depth" step="0.1" min="0" placeholder="0.0" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="calculations-preview" id="calculationsPreview">
+                        <div class="calc-item">
+                            <span class="calc-label">Surface Area</span>
+                            <span class="calc-value" id="calcArea">0.00 cm²</span>
+                        </div>
+                        <div class="calc-item">
+                            <span class="calc-label">Volume</span>
+                            <span class="calc-value" id="calcVolume">0.00 cm³</span>
+                        </div>
+                    </div>
+
+                    <div class="calc-explanation">
+                        <details>
+                            <summary>What is being calculated?</summary>
+                            <p><strong>Surface Area (cm²):</strong> Length × Width. Used to track the 2D size of the
+                                wound opening.</p>
+                            <p><strong>Volume (cm³):</strong> Length × Width × Depth. Estimates total tissue loss.
+                                Important for deep cavity wounds.</p>
+                        </details>
+                    </div>
+
+                    <button type="submit" id="saveBtn" class="btn-primary">Save Assessment</button>
+                    <button type="button" id="cancelEditBtn" class="btn-secondary hidden"
+                        style="margin-top: 10px;">Cancel Edit</button>
+                </form>
+            </section>
+
+            <section class="card history-section">
+                <h2>Progress History</h2>
+                <div class="history-controls">
+                    <input type="text" id="searchPatient" placeholder="Search Patient ID..." class="search-input">
+                </div>
+
+                <div id="patientStatus" class="patient-status hidden">
+                    <div class="status-card">
+                        <span class="status-label">Healing Progress</span>
+                        <div class="progress-indicator" id="healingProgress">
+                            <span class="percentage">--%</span>
+                            <span class="trend">Needs Data</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Location</th>
+                                <th>Category</th>
+                                <th>Dimensions (L x W x D)</th>
+                                <th>Area (cm²)</th>
+                                <th>Vol (cm³)</th>
+                                <th>Photo</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <!-- Rows will be populated by JS -->
+                            <tr class="empty-state">
+                                <td colspan="8">No assessments recorded yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Dashboard Section (Hidden by default) -->
+    <section id="clinicalDashboard" class="card dashboard-section hidden">
+        <div class="dashboard-header">
+            <div class="dashboard-title">
+                <h2>Clinical Dashboard <span id="dashPatientId"></span></h2>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
+                    <select id="dashLocationFilter" class="no-print"
+                        style="padding: 5px; border-radius: 4px; border: 1px solid var(--border-color); font-weight: bold;">
+                        <option value="">Select Wound Location...</option>
+                    </select>
+                    <div class="status-badge" id="dashStatusBadge">--</div>
+                </div>
+            </div>
+            <div class="dashboard-actions no-print" style="display: flex; gap: 10px;">
+                <button id="exportCsvBtn" class="btn-secondary" style="font-size: 0.85rem;">📊 Export CSV
+                    (Excel/Word)</button>
+                <button onclick="window.print()" class="btn-secondary">🖨️ Print Report (PDF)</button>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="dashboard-main">
+                <div class="advice-panel" id="advicePanel">
+                    <!-- Dynamic Advice populated by JS -->
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="healingChart"></canvas>
+                    <footer class="app-footer no-print"
+                        style="margin-top: 3rem; padding: 2rem 0; border-top: 1px solid #eee; text-align: center;">
+                        <p style="color: #888; font-size: 0.8rem; margin-bottom: 1rem;">Abiye's Pressure Ulcer Tracker •
+                            Clinical Data Management</p>
+                        <button id="clearAllBtn"
+                            style="background: transparent; border: 1px solid #ff4d4d; color: #ff4d4d; padding: 6px 15px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; transition: 0.3s;">🧹
+                            Dangerous: Clear All Patient Data from Device</button>
+                    </footer>
+                </div>
+            </div>
+            <div class="dashboard-sidebar">
+                <div class="latest-photo-card" id="latestPhotoCard">
+                    <h3>Latest Wound Photo</h3>
+                    <div class="photo-container" id="dashPhotoContainer">
+                        <p class="empty-state">No photo available</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Image Lightbox Modal -->
+    <div id="imageModal" class="modal hidden">
+        <span class="modal-close" id="modalClose">&times;</span>
+        <img class="modal-content" id="modalImage">
+        <div id="modalCaption"></div>
+    </div>
+
+    <script src="chart.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
